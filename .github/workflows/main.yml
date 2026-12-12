@@ -9,12 +9,11 @@ jobs:
       personas_db: # Nombre del servicio de la base de datos
         image: mysql:latest # Imagen de MySQL (puedes cambiar la versión)
         env:
-          DB_PASSWORD: ${{ secrets.PASSWORDPHPMYADMIN }} # Accediendo al secreto para la contraseña
-          MYSQL_ROOT_PASSWORD: Aroman1984 # Contraseña root de MySQL
+          MYSQL_ROOT_PASSWORD: ${{ secrets.PASSWORDPHPMYADMIN }} # Contraseña root desde el secreto del repo
           MYSQL_DATABASE: personas_db # Nombre de la base de datos
         ports:
           - 3306:3306 # Mapeo de puertos
-        options: --health-cmd="mysqladmin ping" --health-timeout=5s # Comando para verificar la salud del servicio
+        options: --health-cmd="mysqladmin ping -h localhost -uroot -p${{ secrets.PASSWORDPHPMYADMIN }}" --health-interval=5s --health-timeout=5s --health-retries=20
 
     steps:
       - name: Checkout code
@@ -23,17 +22,24 @@ jobs:
       - name: Esperar a la base de datos
         run: |
           echo "Esperando a que la base de datos esté lista..."
-          sleep 15 # Esperar 15 segundos (puedes ajustar este valor)
+          for i in $(seq 1 30); do
+            if mysqladmin ping -h personas_db -u root -p"${{ secrets.PASSWORDPHPMYADMIN }}" --silent; then
+              echo "Servicio MySQL listo."
+              exit 0
+            fi
+            echo "Intento $i/30: aún no responde..."
+            sleep 2
+          done
+          echo "La base de datos no respondió a tiempo."
+          exit 1
 
-          - name: Verificar estado del servicio MySQL
-          run: |
-            echo "Intentando ping al servicio MySQL..."
-            timeout 60 bash -c 'until mysqladmin ping -h personas_db -u root -pAroman1984 --silent; do echo "."; sleep 2; done'
-            echo "Servicio MySQL parece estar listo."
-  
+      - name: Preparar tabla de ejemplo
+        run: |
+          mysql -h personas_db -u root -p"${{ secrets.PASSWORDPHPMYADMIN }}" -D personas_db -e "CREATE TABLE IF NOT EXISTS personas (id INT AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(100)); INSERT INTO personas (nombre) VALUES ('Angel'), ('Ejemplo');"
+
       - name: Conectar y ejecutar consulta MySQL
         run: |
-          mysql -h personas_db -u root -pAroman1984 -D personas_db -e "SELECT * FROM personas;"
+          mysql -h personas_db -u root -p"${{ secrets.PASSWORDPHPMYADMIN }}" -D personas_db -e "SELECT * FROM personas;"
 
   saludo_personalizado:
     runs-on: ubuntu-latest
