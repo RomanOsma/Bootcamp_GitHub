@@ -19,6 +19,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4 # Acción para descargar el código del repositorio
 
+      - name: Instalar cliente MySQL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq default-mysql-client
+
       - name: Esperar a la base de datos
         run: |
           echo "Esperando a que la base de datos esté lista..."
